@@ -2,13 +2,25 @@ return {
 	"nvim-treesitter/nvim-treesitter",
 	lazy = false,
 	build = ":TSUpdate",
-	disable = true,
-	config = function()
-		local configs = require("nvim-treesitter.configs")
+	opts = {
+		highlight = { enable = true, disable = { "kotlin" } },
+		ensure_installed = {
+			"c",
+			"lua",
+			"vim",
+			"vimdoc",
+			"query",
+			"css",
+			"html",
+			"tsx",
+			"typescript",
+			"graphql",
+			"kotlin",
+			"starlark",
+		},
+	},
+	config = function(_, opts)
 		---@diagnostic disable-next-line: missing-fields
-		configs.setup({
-			highlight = { enable = true },
-			ensure_installed = { "c", "lua", "vim", "vimdoc", "query", "css", "html", "tsx", "typescript", "graphql" },
-		})
+		require("nvim-treesitter.configs").setup(opts)
 	end,
 }
