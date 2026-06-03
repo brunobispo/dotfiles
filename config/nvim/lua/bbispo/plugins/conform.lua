@@ -13,35 +13,38 @@ return {
 	config = function()
 		local conform = require("conform")
 
+		-- prefer oxfmt > biome > prettier; first available one wins
+		local js_formatters = { "oxfmt", "biome", "prettier", stop_after_first = true }
+
 		local formatters_by_ft = {
-			javascript = { "prettier" },
-			typescript = { "prettier" },
-			javascriptreact = { "prettier" },
-			typescriptreact = { "prettier" },
+			javascript = js_formatters,
+			typescript = js_formatters,
+			javascriptreact = js_formatters,
+			typescriptreact = js_formatters,
 			svg = { "prettier" },
 			svelte = { "prettier" },
 			css = { "prettier" },
 			html = { "prettier" },
-			json = { "prettier" },
+			json = { "oxfmt", "biome", "prettier", stop_after_first = true },
 			yaml = { "prettier" },
 			markdown = { "prettier" },
 			lua = { "stylua" },
 			python = { "isort", "black" },
 		}
 
-		-- use biome if it's in package.json
-		local package_json = vim.fn.getcwd() .. "/package.json"
-		if vim.fn.filereadable(package_json) == 1 then
-			local package = vim.fn.json_decode(vim.fn.readfile(package_json))
-			if package and package.devDependencies and package.devDependencies["@biomejs/biome"] then
-				for _, ft in ipairs({ "javascript", "typescript", "javascriptreact", "typescriptreact" }) do
-					formatters_by_ft[ft] = { "biome" }
-				end
-			end
-		end
-
 		conform.setup({
 			formatters_by_ft = formatters_by_ft,
+			formatters = {
+				-- oxfmt is not built into conform; define it here.
+				-- Resolves to a local node_modules/.bin/oxfmt when present.
+				oxfmt = {
+					command = require("conform.util").find_executable({
+						"node_modules/.bin/oxfmt",
+					}, "oxfmt"),
+					stdin = true,
+					args = { "--stdin-filepath", "$FILENAME" },
+				},
+			},
 			format_on_save = {
 				lsp_fallback = true,
 				async = false,
