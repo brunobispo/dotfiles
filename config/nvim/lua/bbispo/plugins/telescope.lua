@@ -8,19 +8,45 @@ return {
 		{
 			"<leader>p",
 			function()
-				local builtin = require("telescope.builtin")
-				local ok = pcall(builtin.git_files, {})
-				if not ok then
-					builtin.find_files({})
-				end
+				require("telescope.builtin").find_files({})
 			end,
 			desc = "Telescope project files",
 		},
-		{ "<leader>P", function() require("telescope.builtin").oldfiles() end, desc = "Telescope oldfiles" },
-		{ "<leader>gs", function() require("telescope.builtin").git_status() end, desc = "Telescope git status" },
-		{ "<leader>fg", function() require("telescope.builtin").live_grep() end, desc = "Telescope live grep" },
-		{ "<leader>d", function() require("telescope.builtin").diagnostics() end, desc = "Telescope diagnostics" },
-		{ "gr", function() require("telescope.builtin").lsp_references() end, desc = "Telescope LSP references" },
+		{
+			"<leader>P",
+			function()
+				require("telescope.builtin").oldfiles()
+			end,
+			desc = "Telescope oldfiles",
+		},
+		{
+			"<leader>gs",
+			function()
+				require("telescope.builtin").git_status()
+			end,
+			desc = "Telescope git status",
+		},
+		{
+			"<leader>fg",
+			function()
+				require("telescope.builtin").live_grep()
+			end,
+			desc = "Telescope live grep",
+		},
+		{
+			"<leader>d",
+			function()
+				require("telescope.builtin").diagnostics()
+			end,
+			desc = "Telescope diagnostics",
+		},
+		{
+			"gr",
+			function()
+				require("telescope.builtin").lsp_references()
+			end,
+			desc = "Telescope LSP references",
+		},
 	},
 	config = function()
 		require("telescope").setup({
