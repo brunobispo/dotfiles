@@ -26,6 +26,11 @@ vim.opt.tabstop = 2
 vim.opt.expandtab = true
 
 -- folding
+-- Treesitter-based folds: methods, classes, imports, etc. are all foldable
+-- on demand (za/zc). foldlevelstart=99 keeps everything open by default;
+-- core/folding.lua closes just the import fold on open.
+vim.opt.foldmethod = "expr"
+vim.opt.foldexpr = "v:lua.vim.treesitter.foldexpr()"
 vim.opt.foldcolumn = "0"
 vim.opt.foldlevel = 99
 vim.opt.foldlevelstart = 99
