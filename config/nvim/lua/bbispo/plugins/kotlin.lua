@@ -36,6 +36,17 @@ local ASPECT_URL = "https://github.com/brexhq/bazel-kotlin-vscode-extension/rele
 
 local INSTALLED_TAG = SERVER_VERSION .. "+" .. ASPECT_VERSION
 
+-- The aspect's stdlib.bzl only recognizes the kotlin stdlib when its jar path
+-- ends in "-stdlib.jar". The brex rules_kotlin toolchain instead sources the
+-- stdlib from Maven via rules_jvm_external, whose jars are both version-stamped
+-- and "processed_"-prefixed (e.g. processed_kotlin-stdlib-1.9.23.jar), so the
+-- match never fires, the stdlib provider is nil, and the aspect crashes with
+-- "'NoneType' value has no field or method 'path'" on every kt_jvm_library.
+-- Match the base stdlib jar by substring while excluding the
+-- jdk7/jdk8/js/common/sources siblings. Idempotent: a no-op once upstream
+-- changes the matcher.
+local STDLIB_PATCH = [[s/\Qclass_jar.path.endswith("-stdlib.jar")\E/("kotlin-stdlib" in class_jar.basename and "-jdk" not in class_jar.basename and "-js" not in class_jar.basename and "-common" not in class_jar.basename and "-sources" not in class_jar.basename)/g]]
+
 local function is_installed()
 	if vim.fn.executable(SERVER_BIN) ~= 1 then
 		return false
@@ -93,6 +104,14 @@ local function install(on_done)
 		"unzip -q kls.zip -d " .. vim.fn.shellescape(INSTALL_DIR),
 		"unzip -q asp7.zip -d " .. vim.fn.shellescape(ASPECT_DIR .. "/7"),
 		"unzip -q asp8.zip -d " .. vim.fn.shellescape(ASPECT_DIR .. "/8"),
+		-- Patch both aspect copies (bazel 7 + 8) so the stdlib matcher accepts
+		-- the brex toolchain's versioned Maven stdlib jar. perl -i for mac/linux.
+		"echo '[kotlin] patching aspect stdlib matcher...'",
+		"for v in 7 8; do perl -i -pe "
+			.. vim.fn.shellescape(STDLIB_PATCH)
+			.. " "
+			.. vim.fn.shellescape(ASPECT_DIR)
+			.. "/$v/bazel/aspect/stdlib.bzl; done",
 		"chmod +x " .. vim.fn.shellescape(SERVER_BIN),
 		"echo " .. vim.fn.shellescape(INSTALLED_TAG) .. " > " .. vim.fn.shellescape(VERSION_FILE),
 		"rm -rf " .. vim.fn.shellescape(tmp),
