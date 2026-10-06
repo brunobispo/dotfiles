@@ -1,0 +1,203 @@
+#!/usr/bin/env zsh
+set -u
+set -o pipefail
+
+usage() {
+  cat <<'EOF'
+Usage: stack-rebase [--dry-run]
+
+Safely rebase the current gh-stack branch and every branch above it using
+native `git rebase --onto`. This avoids `gh stack rebase`, which can generate
+duplicate commit replays for this stack.
+
+Options:
+  --dry-run  Print branches that would be rebased without changing anything.
+  -h, --help Show this help.
+
+The command temporarily stashes tracked and untracked work, then restores it
+after a successful cascade. It also refreshes local gh-stack metadata. It does
+not push; after reviewing the result, run `gh stack push --remote origin`.
+EOF
+}
+
+dry_run=0
+case "${1:-}" in
+  "") ;;
+  --dry-run) dry_run=1 ;;
+  -h|--help) usage; exit 0 ;;
+  *) usage >&2; exit 2 ;;
+esac
+
+if ! git_dir=$(git rev-parse --git-dir 2>/dev/null); then
+  print -u2 "stack-rebase: run this inside a Git repository"
+  exit 1
+fi
+
+if [[ -d "$git_dir/rebase-merge" || -d "$git_dir/rebase-apply" ]]; then
+  print -u2 "stack-rebase: a Git rebase is already in progress"
+  exit 1
+fi
+
+metadata="$git_dir/gh-stack"
+if [[ ! -f "$metadata" ]]; then
+  print -u2 "stack-rebase: no gh-stack metadata found at $metadata"
+  exit 1
+fi
+
+if ! command -v jq >/dev/null; then
+  print -u2 "stack-rebase: jq is required"
+  exit 1
+fi
+
+current_branch=$(git branch --show-current)
+if [[ -z "$current_branch" ]]; then
+  print -u2 "stack-rebase: check out a stack branch first"
+  exit 1
+fi
+
+stack_lines=("${(@f)$(jq -r --arg branch "$current_branch" '
+  .stacks[]
+  | select(any(.branches[]; .branch == $branch))
+  | .trunk.branch, (.branches[] | .branch)
+' "$metadata")}")
+
+if (( ${#stack_lines[@]} == 0 )); then
+  print -u2 "stack-rebase: $current_branch is not in local gh-stack metadata"
+  exit 1
+fi
+
+current_index=0
+for index in {1..${#stack_lines[@]}}; do
+  if [[ "${stack_lines[$index]}" == "$current_branch" ]]; then
+    current_index=$index
+    break
+  fi
+done
+
+if (( current_index == 0 )); then
+  print -u2 "stack-rebase: could not find $current_branch in its stack"
+  exit 1
+fi
+
+parent_branch="${stack_lines[$((current_index - 1))]}"
+if ! git rev-parse --verify --quiet "$parent_branch" >/dev/null; then
+  print -u2 "stack-rebase: parent ref does not exist locally: $parent_branch"
+  exit 1
+fi
+
+typeset -a children
+children=("${stack_lines[@][$current_index,-1]}")
+
+print "Stack cascade: $current_branch -> ${children[-1]}"
+
+typeset -a rebase_children
+rebase_children=()
+parent="$parent_branch"
+for child in "${children[@]}"; do
+  if git merge-base --is-ancestor "$parent" "$child"; then
+    print "✓ $child already contains $parent"
+  else
+    rebase_children+=("$child")
+    print "→ $child will rebase onto $parent"
+  fi
+  parent="$child"
+done
+
+if (( dry_run )); then
+  exit 0
+fi
+
+stash_created=0
+if [[ -n "$(git status --porcelain)" ]]; then
+  stash_before=$(git rev-parse --verify --quiet refs/stash || true)
+  git stash push --include-untracked --message "stack-rebase temporary workspace preservation" || exit 1
+  stash_after=$(git rev-parse --verify --quiet refs/stash || true)
+  if [[ "$stash_before" != "$stash_after" ]]; then
+    stash_created=1
+    print "Stashed workspace changes."
+  fi
+fi
+
+parent="$parent_branch"
+for child in "${children[@]}"; do
+  if git merge-base --is-ancestor "$parent" "$child"; then
+    parent="$child"
+    continue
+  fi
+
+  old_parent=$(jq -r --arg current "$current_branch" --arg child "$child" '
+    .stacks[]
+    | select(any(.branches[]; .branch == $current))
+    | .branches[]
+    | select(.branch == $child)
+    | .base
+  ' "$metadata")
+  if [[ -z "$old_parent" ]] || ! git merge-base --is-ancestor "$old_parent" "$child"; then
+    print -u2 "stack-rebase: recorded base for $child is missing or is not in its history"
+    print -u2 "stack-rebase: run gh stack push after a successful cascade so metadata can be refreshed"
+    if (( stash_created )); then
+      print -u2 "Your workspace is preserved in stash@{0}."
+    fi
+    exit 1
+  fi
+  print "Rebasing $child onto $parent"
+  if ! git switch "$child" || ! GIT_EDITOR=true git rebase --onto "$parent" "$old_parent" "$child"; then
+    print -u2 "stack-rebase: stopped while rebasing $child"
+    if (( stash_created )); then
+      print -u2 "Your workspace is preserved in stash@{0}; restore it after finishing or aborting the rebase."
+    fi
+    exit 1
+  fi
+  parent="$child"
+done
+
+if ! git switch "$current_branch"; then
+  print -u2 "stack-rebase: cascade succeeded, but could not return to $current_branch"
+  exit 1
+fi
+
+# Native Git rebases rewrite commit IDs, while gh-stack stores each branch's
+# head and parent boundary locally. Refresh only the current branch and its
+# children: the current branch's recorded base remains its untouched parent.
+updates='[]'
+for index in {$current_index..${#stack_lines[@]}}; do
+  branch="${stack_lines[$index]}"
+  head=$(git rev-parse "$branch") || exit 1
+  base='null'
+  if (( index > current_index )); then
+    base=$(git rev-parse "${stack_lines[$((index - 1))]}") || exit 1
+  fi
+  updates=$(jq --arg branch "$branch" --arg head "$head" --arg base "$base" '
+    . + [{branch: $branch, head: $head, base: (if $base == "null" then null else $base end)}]
+  ' <<<"$updates") || exit 1
+done
+
+metadata_tmp=$(mktemp "${metadata}.tmp.XXXXXX") || exit 1
+if ! jq --arg current "$current_branch" --argjson updates "$updates" '
+  .stacks |= map(
+    if any(.branches[]; .branch == $current) then
+      .branches |= map(
+        . as $record
+        | ([$updates[] | select(.branch == $record.branch)] | first) as $update
+        | if $update == null then .
+          else .head = $update.head
+          | if $update.base == null then . else .base = $update.base end
+          end
+      )
+    else . end
+  )
+' "$metadata" > "$metadata_tmp"; then
+  rm -f "$metadata_tmp"
+  print -u2 "stack-rebase: cascade succeeded, but could not refresh $metadata"
+  exit 1
+fi
+mv "$metadata_tmp" "$metadata" || exit 1
+
+if (( stash_created )); then
+  if ! git stash pop; then
+    print -u2 "stack-rebase: cascade succeeded, but restoring the stash needs attention; it remains in stash@{0}."
+    exit 1
+  fi
+fi
+
+print "✓ Upstack rebase complete and gh-stack metadata refreshed. Review changes, then run: gh stack push --remote origin"
