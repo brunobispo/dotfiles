@@ -15,7 +15,14 @@ if not (vim.uv or vim.loop).fs_stat(lazypath) then
 end
 vim.opt.rtp:prepend(lazypath)
 
+local plugins = { { import = "bbispo.plugins" } }
+local work_config = (vim.env.WORK_DOTFILES_DIR or vim.fn.expand("~/work-dotfiles")) .. "/config/nvim"
+if vim.fn.isdirectory(work_config .. "/lua/work/plugins") == 1 then
+	vim.opt.rtp:prepend(work_config)
+	table.insert(plugins, { import = "work.plugins" })
+end
+
 require("lazy").setup({
-	spec = { { import = "bbispo.plugins" } },
+	spec = plugins,
 	checker = { enabled = false },
 })

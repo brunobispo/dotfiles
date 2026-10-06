@@ -18,3 +18,11 @@ Symlink the dotfiles
     env RCRC=$HOME/dotfiles/rcrc rcup
 
 After this, every `rcup` runs `hooks/post-up/brew-bundle`, which keeps Homebrew in sync with the Brewfile without upgrading what is already installed.
+
+## Optional work configuration
+
+Keep work-specific settings in the sibling `~/work-dotfiles` project. The shell
+optionally sources its `zshrc`, and Neovim imports plugins from its
+`config/nvim/lua/work/plugins` directory. Set `WORK_DOTFILES_DIR` before starting
+the shell or Neovim to use another location. Personal configuration also works
+without this project.

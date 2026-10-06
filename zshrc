@@ -27,3 +27,8 @@ export PATH=/Users/brunobispo/.sst/bin:$PATH
 
 # SSH
 export LC_CTYPE=en_US.UTF-8
+
+# Optional configuration from the sibling work dotfiles project.
+if [[ -f "${WORK_DOTFILES_DIR:-$HOME/work-dotfiles}/zshrc" ]]; then
+  source "${WORK_DOTFILES_DIR:-$HOME/work-dotfiles}/zshrc"
+fi
