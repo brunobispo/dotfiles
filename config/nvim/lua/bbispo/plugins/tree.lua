@@ -11,6 +11,9 @@ return {
 	config = function()
 		require("neo-tree").setup({
 			filesystem = {
+				filtered_items = {
+					hide_gitignored = false,
+				},
 				window = {
 					mappings = {
 						["o"] = "system_open",
