@@ -1,7 +1,16 @@
 {
-  "description": "Capture workspace sessions from Codex lifecycle events",
+  "description": "Cache file references from the latest Codex response for Neovim",
   "hooks": {
     "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ~/bin/codex-cache-file-refs",
+            "timeout": 3
+          }
+        ]
+      },
       {
         "hooks": [
           {

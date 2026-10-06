@@ -1,0 +1,149 @@
+#!/usr/bin/env python3
+
+"""Cache local file references from the latest Codex response."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tempfile
+import time
+
+
+MARKDOWN_LINK = re.compile(r"\[[^\]]*\]\(<?([^)>\n]+)>?\)")
+INLINE_CODE = re.compile(r"`([^`\n]+)`")
+LINE_SUFFIX = re.compile(
+    r"^(?P<path>.+?)(?:(?::(?P<line>\d+)(?::(?P<column>\d+))?)|"
+    r"(?:#L(?P<hash_line>\d+)(?:C(?P<hash_column>\d+))?))$"
+)
+
+
+def project_root(cwd: Path) -> Path:
+    result = subprocess.run(
+        ["git", "-C", str(cwd), "rev-parse", "--show-toplevel"],
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    if result.returncode == 0:
+        return Path(result.stdout.strip()).resolve()
+    return cwd.resolve()
+
+
+def parse_reference(candidate: str, cwd: Path, root: Path) -> dict[str, object] | None:
+    candidate = candidate.strip().strip("<>")
+    if "://" in candidate or "\n" in candidate:
+        return None
+
+    line = None
+    column = None
+    match = LINE_SUFFIX.match(candidate)
+    if match:
+        candidate = match.group("path")
+        line = int(match.group("line") or match.group("hash_line"))
+        raw_column = match.group("column") or match.group("hash_column")
+        column = int(raw_column) if raw_column else None
+
+    candidate = candidate.strip()
+    possible_paths = [Path(candidate).expanduser()]
+    if candidate.startswith(("a/", "b/")):
+        possible_paths.append(Path(candidate[2:]))
+
+    resolved = None
+    for path in possible_paths:
+        locations = [path] if path.is_absolute() else [root / path, cwd / path]
+        for location in locations:
+            if location.is_file():
+                resolved = location.resolve()
+                break
+        if resolved:
+            break
+
+    if resolved is None:
+        return None
+
+    try:
+        display_path = str(resolved.relative_to(root))
+    except ValueError:
+        display_path = str(resolved)
+
+    display = display_path
+    if line is not None:
+        display += f":{line}"
+        if column is not None:
+            display += f":{column}"
+
+    return {
+        "path": str(resolved),
+        "display": display,
+        "line": line,
+        "column": column,
+    }
+
+
+def extract_references(message: str, cwd: Path, root: Path) -> list[dict[str, object]]:
+    positioned_candidates = [
+        (match.start(), match.group(1))
+        for pattern in (MARKDOWN_LINK, INLINE_CODE)
+        for match in pattern.finditer(message)
+    ]
+    positioned_candidates.sort(key=lambda item: item[0])
+
+    references = []
+    seen = set()
+    for _, candidate in positioned_candidates:
+        reference = parse_reference(candidate, cwd, root)
+        if reference is None:
+            continue
+        key = (reference["path"], reference["line"], reference["column"])
+        if key not in seen:
+            seen.add(key)
+            references.append(reference)
+    return references
+
+
+def main() -> int:
+    try:
+        event = json.load(sys.stdin)
+        cwd = Path(event.get("cwd") or os.getcwd()).resolve()
+        root = project_root(cwd)
+        references = extract_references(event.get("last_assistant_message") or "", cwd, root)
+
+        cache_dir = Path.home() / ".cache" / "codex" / "file-refs"
+        cache_dir.mkdir(parents=True, exist_ok=True)
+        cache_key = hashlib.sha256(str(root).encode()).hexdigest()
+        destination = cache_dir / f"{cache_key}.json"
+        payload = {
+            "root": str(root),
+            "session_id": event.get("session_id"),
+            "turn_id": event.get("turn_id"),
+            "updated_at": int(time.time()),
+            "references": references,
+        }
+
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            dir=cache_dir,
+            prefix=f".{cache_key}.",
+            delete=False,
+        ) as temporary:
+            json.dump(payload, temporary)
+            temporary.write("\n")
+            temporary_path = Path(temporary.name)
+        temporary_path.chmod(0o600)
+        temporary_path.replace(destination)
+    except Exception as error:  # A navigation helper must never block Codex.
+        print(json.dumps({"systemMessage": f"Could not cache Codex file references: {error}"}))
+        return 0
+
+    print("{}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
