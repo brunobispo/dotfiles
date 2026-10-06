@@ -26,6 +26,12 @@ export PATH=/Users/brunobispo/.sst/bin:$PATH
 # SSH
 export LC_CTYPE=en_US.UTF-8
 
+ask() { claude --system-prompt 'CRITICAL: Output ONLY the executable shell command that fulfills the request. Do NOT use markdown code blocks (\`\`\`). Do NOT include an explanation, greetings, trailing spaces, or notes. Output exactly the raw text needed to run in the terminal, nothing else.' -p "$@" }
+
+fjl() { jq -Rr '. as $raw | try (fromjson | "\(.["@timestamp"]) [\(.level)] \(.message)\(if .stack_trace then "\n" + .stack_trace else "" end)") catch $raw' }
+
+ktf() { git diff --name-only --diff-filter=ACMR "$(git merge-base HEAD origin/main)" HEAD -- '*.kt' '*.kts' | xargs ktlint --format }
+
 export PATH="$HOME/bin:$PATH"
 
 . "$HOME/.local/bin/env"
