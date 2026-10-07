@@ -21,7 +21,8 @@ return {
     vim.api.nvim_create_autocmd({ "BufEnter", "BufWritePost", "InsertLeave" }, {
       group = lint_augroup,
       callback = function()
-        lint.try_lint()
+        -- Missing linters should not interrupt navigation or editing.
+        lint.try_lint(nil, { ignore_errors = true })
       end,
     })
 
