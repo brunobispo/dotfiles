@@ -61,7 +61,7 @@ return {
 		{
 			"<leader>p",
 			function()
-				require("fzf-lua").git_files()
+				require("fzf-lua").files()
 			end,
 			desc = "Project files",
 		},
@@ -112,6 +112,7 @@ return {
 			formatter = { "path.filename_first", 2 },
 		},
 		files = {
+			follow = true,
 			previewer = false,
 		},
 		git = {
