@@ -1,5 +1,5 @@
 [font]
-size = 13.5
+size = 13
 
 [font.normal]
 family = "SF Mono"
@@ -16,33 +16,33 @@ duration = 0
 hide_when_typing = false
 
 [colors.primary]
-background = "#121212"
-foreground = "#cdd6f4"
+background = "#faf4ed"
+foreground = "#575279"
 
 [colors.cursor]
-text = "#1e1e2e"
-cursor = "#f5e0dc"
+text = "#faf4ed"
+cursor = "#575279"
 
 [colors.selection]
-text = "#1e1e2e"
-background = "#f5e0dc"
+text = "#575279"
+background = "#dfdad9"
 
 [colors.normal]
-black   = "#45475a"
-red     = "#f38ba8"
-green   = "#a6e3a1"
-yellow  = "#f9e2af"
-blue    = "#89b4fa"
-magenta = "#f5c2e7"
-cyan    = "#94e2d5"
-white   = "#bac2de"
+black   = "#797593"
+red     = "#b4637a"
+green   = "#286983"
+yellow  = "#ea9d34"
+blue    = "#56949f"
+magenta = "#907aa9"
+cyan    = "#d7827e"
+white   = "#dfdad9"
 
 [colors.bright]
-black   = "#585b70"
-red     = "#f38ba8"
-green   = "#a6e3a1"
-yellow  = "#f9e2af"
-blue    = "#89b4fa"
-magenta = "#f5c2e7"
-cyan    = "#94e2d5"
-white   = "#a6adc8"
+black   = "#9893a5"
+red     = "#b4637a"
+green   = "#286983"
+yellow  = "#ea9d34"
+blue    = "#56949f"
+magenta = "#907aa9"
+cyan    = "#d7827e"
+white   = "#cecacd"
