@@ -2,7 +2,7 @@ export ZSH="$HOME/.oh-my-zsh"
 export EDITOR='nvim'
 
 # Oh My Zsh
-plugins=(git)
+plugins=(git docker-compose)
 source $ZSH/oh-my-zsh.sh
 
 # Theme
@@ -20,3 +20,10 @@ export PATH=$PATH:$ANDROID_HOME/platform-tools
 
 # Secrets
 . ~/.secrets 2>/dev/null || true
+export PATH="$HOME/.local/bin:$PATH"
+
+# sst
+export PATH=/Users/brunobispo/.sst/bin:$PATH
+
+# SSH
+export LC_CTYPE=en_US.UTF-8
