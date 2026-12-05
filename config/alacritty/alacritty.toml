@@ -18,6 +18,7 @@ hide_when_typing = false
 [colors.primary]
 background = "#faf4ed"
 foreground = "#575279"
+dim_foreground = "#9893a5"
 
 [colors.cursor]
 text = "#faf4ed"
@@ -35,7 +36,7 @@ yellow  = "#ea9d34"
 blue    = "#286983"
 magenta = "#907aa9"
 cyan    = "#d7827e"
-white   = "#dfdad9"
+white   = "#f2e9e1"
 
 [colors.bright]
 black   = "#9893a5"
@@ -45,4 +46,4 @@ yellow  = "#ea9d34"
 blue    = "#286983"
 magenta = "#907aa9"
 cyan    = "#d7827e"
-white   = "#cecacd"
+white   = "#f4ede8"
