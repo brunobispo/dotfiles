@@ -1,0 +1,128 @@
+#!/usr/bin/env python3
+"""Preserve the conversation IDs of foreground agents in tmux checkpoints."""
+
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+from tempfile import NamedTemporaryFile
+
+
+PANE_OPTION = "@resume-conversation"
+RESUME = {"codex": ["codex", "resume"], "claude": ["claude", "--resume"]}
+UUID = re.compile(r"[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}")
+SHELLS = {"bash", "dash", "fish", "ksh", "sh", "zsh"}
+
+
+def command(*args):
+    return subprocess.run(args, capture_output=True, text=True).stdout.strip()
+
+
+def foreground_job(pane_pid):
+    group = command("ps", "-p", pane_pid, "-o", "tpgid=")
+    if group.isdecimal() and int(group) > 0:
+        started = command("ps", "-p", group, "-o", "lstart=")
+        if started:
+            return f"{group} {started}"
+    return ""
+
+
+def belongs_to_job(group):
+    # Hook shells may run in a separate process group. Walk their parents
+    # until we find the foreground job that launched the hook.
+    pid = os.getppid()
+    while pid > 1:
+        row = command("ps", "-p", str(pid), "-o", "ppid=,pgid=").split()
+        if len(row) != 2:
+            break
+        parent, job = row
+        if job == group:
+            return True
+        pid = int(parent)
+    return False
+
+
+def record(tool):
+    pane = os.environ.get("TMUX_PANE", "")
+    if not os.environ.get("TMUX") or not re.fullmatch(r"%[0-9]+", pane):
+        return
+
+    payload = json.load(sys.stdin)
+    session = payload.get("session_id", "")
+    if not isinstance(session, str) or not UUID.fullmatch(session):
+        return
+
+    fields = command(
+        "tmux", "display-message", "-pt", pane,
+        "#{pane_id} #{pane_pid} #{pane_current_command}",
+    ).split(maxsplit=2)
+    if len(fields) != 3 or fields[0] != pane or fields[2] in SHELLS:
+        return
+
+    identity = foreground_job(fields[1])
+    if identity and belongs_to_job(identity.split(maxsplit=1)[0]):
+        command("tmux", "set-option", "-pt", pane, PANE_OPTION, f"{tool} {session} {identity}")
+
+
+def save(layout):
+    panes = command(
+        "tmux", "list-panes", "-a", "-F",
+        "#{session_name}\t#{window_index}\t#{pane_index}\t#{pane_pid}\t#{@resume-conversation}",
+    )
+    resumes = {}
+    for line in panes.splitlines():
+        fields = line.split("\t")
+        if len(fields) != 5 or not fields[4]:
+            continue
+        name, window, pane, pid, registration = fields
+        recorded = registration.split(maxsplit=2)
+        if len(recorded) != 3:
+            continue
+        tool, session, identity = recorded
+        if tool in RESUME and UUID.fullmatch(session) and identity == foreground_job(pid):
+            resumes[name, window, pane] = f":tmux-agent-resume launch {tool} {session}"
+
+    if resumes:
+        lines = layout.read_text(errors="surrogateescape").split("\n")
+        for index, line in enumerate(lines):
+            fields = line.split("\t")
+            if len(fields) == 11 and fields[0] == "pane":
+                key = (fields[1], fields[2], fields[5])
+                if key in resumes and fields[9] not in SHELLS:
+                    fields[10] = resumes[key]
+                    lines[index] = "\t".join(fields)
+        layout.write_text("\n".join(lines), errors="surrogateescape")
+
+
+def install_claude():
+    directory = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
+    directory.mkdir(parents=True, exist_ok=True, mode=0o700)
+    path = (directory / "settings.json").resolve()
+    settings = json.loads(path.read_text()) if path.exists() else {}
+    groups = settings.setdefault("hooks", {}).setdefault("SessionStart", [])
+    hook_command = "python3 ~/bin/tmux-agent-resume record claude"
+    if any(hook.get("command") == hook_command for group in groups for hook in group.get("hooks", [])):
+        return
+    groups.append({"hooks": [{"type": "command", "command": hook_command, "timeout": 3}]})
+    with NamedTemporaryFile(mode="w", dir=path.parent, delete=False) as temporary:
+        json.dump(settings, temporary, ensure_ascii=False, indent=2)
+        temporary.write("\n")
+    os.replace(temporary.name, path)
+
+
+if __name__ == "__main__":
+    match sys.argv[1:]:
+        case ["record", tool] if tool in RESUME:
+            record(tool)
+        case ["save", layout]:
+            save(Path(layout))
+        case ["launch", tool, session] if tool in RESUME and UUID.fullmatch(session):
+            if tool == "codex":
+                os.environ.setdefault("FORCE_COLOR", "1")
+            os.execvp(tool, [*RESUME[tool], session])
+        case ["install-claude"]:
+            install_claude()
+        case _:
+            sys.exit("Usage: tmux-agent-resume {record TOOL|save SNAPSHOT|launch TOOL ID|install-claude}")

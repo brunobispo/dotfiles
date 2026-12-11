@@ -1,6 +1,17 @@
 {
-  "description": "Cache Codex file references for Neovim",
+  "description": "Remember terminal conversations and cache file references for Neovim",
   "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ~/bin/tmux-agent-resume record codex",
+            "timeout": 3
+          }
+        ]
+      }
+    ],
     "Stop": [
       {
         "hooks": [
