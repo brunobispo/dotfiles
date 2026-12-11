@@ -51,7 +51,6 @@ export CLAUDE_CODE_DISABLE_AGENT_VIEW=1
 #export NODE_OPTIONS=--use-system-ca
 
 eval "$(/Users/bbispo/.local/bin/mise activate zsh)" # added by https://mise.run/zsh
-source /Users/bbispo/workspace/integrations/workspace.zsh
 
 # Optional configuration from the sibling work dotfiles project.
 if [[ -f "${WORK_DOTFILES_DIR:-$HOME/work-dotfiles}/zshrc" ]]; then

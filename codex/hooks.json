@@ -10,59 +10,6 @@
             "timeout": 3
           }
         ]
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "/Users/bbispo/.local/share/mise/installs/python/3.14.3/bin/python3 /Users/bbispo/workspace/bin/workspace.py hook --tool codex",
-            "timeout": 10
-          }
-        ]
-      }
-    ],
-    "SessionStart": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "/Users/bbispo/.local/share/mise/installs/python/3.14.3/bin/python3 /Users/bbispo/workspace/bin/workspace.py hook --tool codex",
-            "timeout": 10
-          }
-        ]
-      }
-    ],
-    "UserPromptSubmit": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "/Users/bbispo/.local/share/mise/installs/python/3.14.3/bin/python3 /Users/bbispo/workspace/bin/workspace.py hook --tool codex",
-            "timeout": 10
-          }
-        ]
-      }
-    ],
-    "SessionEnd": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "/Users/bbispo/.local/share/mise/installs/python/3.14.3/bin/python3 /Users/bbispo/workspace/bin/workspace.py hook --tool codex",
-            "timeout": 3
-          }
-        ]
-      }
-    ],
-    "PreCompact": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "/Users/bbispo/.local/share/mise/installs/python/3.14.3/bin/python3 /Users/bbispo/workspace/bin/workspace.py hook --tool codex",
-            "timeout": 10
-          }
-        ]
       }
     ]
   }
