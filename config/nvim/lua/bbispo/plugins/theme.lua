@@ -6,7 +6,8 @@ return {
   config = function()
     require("rose-pine").setup({
       variant = "dawn",
-      styles = { italic = false },
+      -- Transparent background: nvim inherits the tmux pane's tint (dim when unfocused)
+      styles = { italic = false, transparency = true },
       highlight_groups = {
         -- Layered backgrounds: sidebar/statusline one step darker than the editor
         NeoTreeNormal = { bg = "overlay" },
