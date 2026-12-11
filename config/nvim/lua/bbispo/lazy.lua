@@ -24,5 +24,5 @@ end
 
 require("lazy").setup({
 	spec = plugins,
-	checker = { enabled = false },
+	checker = { enabled = true },
 })
