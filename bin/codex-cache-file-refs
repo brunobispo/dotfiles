@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 
-"""Cache local file references from the latest Codex response."""
+"""Keep bounded response history for Neovim's Codex file picker."""
 
 from __future__ import annotations
 
+import fcntl
 import hashlib
 import json
 import os
@@ -15,8 +16,16 @@ import tempfile
 import time
 
 
+HISTORY_LIMIT = 100
+
+
 MARKDOWN_LINK = re.compile(r"\[[^\]]*\]\(<?([^)>\n]+)>?\)")
 INLINE_CODE = re.compile(r"`([^`\n]+)`")
+BARE_FILE_REF = re.compile(
+    r"(?<![\w/:])(/?[^\s`<>()\[\]]+?\.[A-Za-z][A-Za-z0-9]*"
+    r"(?::\d+(?::\d+)?|#L\d+(?:C\d+)?)?)"
+    r"(?=$|[\s,;.)\]])"
+)
 LINE_SUFFIX = re.compile(
     r"^(?P<path>.+?)(?:(?::(?P<line>\d+)(?::(?P<column>\d+))?)|"
     r"(?:#L(?P<hash_line>\d+)(?:C(?P<hash_column>\d+))?))$"
@@ -89,7 +98,7 @@ def parse_reference(candidate: str, cwd: Path, root: Path) -> dict[str, object] 
 def extract_references(message: str, cwd: Path, root: Path) -> list[dict[str, object]]:
     positioned_candidates = [
         (match.start(), match.group(1))
-        for pattern in (MARKDOWN_LINK, INLINE_CODE)
+        for pattern in (MARKDOWN_LINK, INLINE_CODE, BARE_FILE_REF)
         for match in pattern.finditer(message)
     ]
     positioned_candidates.sort(key=lambda item: item[0])
@@ -107,36 +116,60 @@ def extract_references(message: str, cwd: Path, root: Path) -> list[dict[str, ob
     return references
 
 
-def main() -> int:
+def write_record(destination: Path, payload: dict[str, object]) -> None:
+    temporary_path = None
     try:
-        event = json.load(sys.stdin)
-        cwd = Path(event.get("cwd") or os.getcwd()).resolve()
-        root = project_root(cwd)
-        references = extract_references(event.get("last_assistant_message") or "", cwd, root)
-
-        cache_dir = Path.home() / ".cache" / "codex" / "file-refs"
-        cache_dir.mkdir(parents=True, exist_ok=True)
-        cache_key = hashlib.sha256(str(root).encode()).hexdigest()
-        destination = cache_dir / f"{cache_key}.json"
-        payload = {
-            "root": str(root),
-            "session_id": event.get("session_id"),
-            "turn_id": event.get("turn_id"),
-            "updated_at": int(time.time()),
-            "references": references,
-        }
-
         with tempfile.NamedTemporaryFile(
-            mode="w",
-            dir=cache_dir,
-            prefix=f".{cache_key}.",
-            delete=False,
+            mode="w", dir=destination.parent, prefix=".", delete=False
         ) as temporary:
+            temporary_path = Path(temporary.name)
             json.dump(payload, temporary)
             temporary.write("\n")
-            temporary_path = Path(temporary.name)
         temporary_path.chmod(0o600)
         temporary_path.replace(destination)
+    finally:
+        if temporary_path is not None:
+            temporary_path.unlink(missing_ok=True)
+
+
+def cache_response(event: dict[str, object], cache_dir: Path) -> None:
+    cwd = Path(event.get("cwd") or os.getcwd()).resolve()
+    root = project_root(cwd)
+    cache_key = hashlib.sha256(str(root).encode()).hexdigest()
+    history_dir = cache_dir / "v2" / cache_key
+    history_dir.mkdir(parents=True, exist_ok=True)
+    session_id = event.get("session_id")
+    turn_id = event.get("turn_id")
+    # Missing identities must not cause unrelated responses to overwrite each other.
+    identity = [session_id, turn_id] if session_id and turn_id else [time.time_ns()]
+    response_key = hashlib.sha256(json.dumps(identity).encode()).hexdigest()
+    payload = {
+        "root": str(root),
+        "session_id": session_id,
+        "turn_id": turn_id,
+        "updated_at": time.time(),
+        "references": extract_references(event.get("last_assistant_message") or "", cwd, root),
+    }
+
+    # Serialize publication and pruning across sessions in the same project.
+    with (history_dir / ".lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        write_record(history_dir / f"{response_key}.json", payload)
+        records = []
+        for path in history_dir.glob("*.json"):
+            try:
+                record = json.loads(path.read_text())
+                records.append((float(record["updated_at"]), path.name, path))
+            except (OSError, ValueError, TypeError, KeyError):
+                continue
+        records.sort(reverse=True)
+        for _, _, path in records[HISTORY_LIMIT:]:
+            path.unlink(missing_ok=True)
+
+
+def main() -> int:
+    try:
+        cache_response(json.load(sys.stdin), Path.home() / ".cache" / "codex" / "file-refs")
     except Exception as error:  # A navigation helper must never block Codex.
         print(json.dumps({"systemMessage": f"Could not cache Codex file references: {error}"}))
         return 0

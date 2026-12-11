@@ -1,5 +1,5 @@
 {
-  "description": "Cache file references from the latest Codex response for Neovim",
+  "description": "Cache Codex file references for Neovim",
   "hooks": {
     "Stop": [
       {
