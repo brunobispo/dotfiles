@@ -5,24 +5,16 @@
 
 ## Install
 
-Install Homebrew-based dependencies:
-
-    brew install --cask kitty
-    brew install gcc \
-                 zsh zsh-completions jandedobbeleer/oh-my-posh/oh-my-posh \
-                 asdf \
-                 nvim python3 luarocks ripgrep \
-                 tmux
-
 Clone onto your home directory
 
     git clone https://github.com/brunobispo/dotfiles ~/dotfiles
 
-Install [rcm](https://github.com/thoughtbot/rcm)
+Install everything in the [Brewfile](Brewfile) (packages, terminals, fonts and [rcm](https://github.com/thoughtbot/rcm))
 
-    brew tap thoughtbot/formulae
-    brew install rcm
+    brew bundle --file=~/dotfiles/Brewfile
 
 Symlink the dotfiles
 
     env RCRC=$HOME/dotfiles/rcrc rcup
+
+After this, every `rcup` runs `hooks/post-up/brew-bundle`, which keeps Homebrew in sync with the Brewfile without upgrading what is already installed.

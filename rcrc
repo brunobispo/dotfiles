@@ -1,4 +1,4 @@
-EXCLUDES="README.md"
+EXCLUDES="README.md Brewfile"
 DOTFILES_DIRS="$HOME/dotfiles"
 SYMLINK_DIRS="vim tmux"
 UNDOTTED="Library"
