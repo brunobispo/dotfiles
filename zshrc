@@ -40,7 +40,7 @@ export PATH="$HOME/.local/bin:$PATH"
 
 export DOCKER_HOST="unix://$HOME/.colima/default/docker.sock"
 
-# safe-chain: ensure binary is found before asdf/mise shims
+# safe-chain: ensure binary is found before mise shims
 if [ -d "$HOME/.safe-chain" ]; then
   export PATH="$HOME/.safe-chain/bin:$PATH"
   source "$HOME/.safe-chain/scripts/init-posix.sh" # Safe-chain Zsh initialization script
