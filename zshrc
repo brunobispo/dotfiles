@@ -34,15 +34,17 @@ ktf() { git diff --name-only --diff-filter=ACMR "$(git merge-base HEAD origin/ma
 
 export PATH="$HOME/bin:$PATH"
 
-. "$HOME/.local/bin/env"
+[ -f "$HOME/.local/bin/env" ] && . "$HOME/.local/bin/env"
 
 export PATH="$HOME/.local/bin:$PATH"
 
 export DOCKER_HOST="unix://$HOME/.colima/default/docker.sock"
 
 # safe-chain: ensure binary is found before asdf/mise shims
-export PATH="/Users/bbispo/.safe-chain/bin:$PATH"
-source ~/.safe-chain/scripts/init-posix.sh # Safe-chain Zsh initialization script
+if [ -d "$HOME/.safe-chain" ]; then
+  export PATH="$HOME/.safe-chain/bin:$PATH"
+  source "$HOME/.safe-chain/scripts/init-posix.sh" # Safe-chain Zsh initialization script
+fi
 
 # claude
 export CLAUDE_CODE_DISABLE_AGENT_VIEW=1
@@ -50,7 +52,12 @@ export CLAUDE_CODE_DISABLE_AGENT_VIEW=1
 # greptile
 #export NODE_OPTIONS=--use-system-ca
 
-eval "$(/Users/bbispo/.local/bin/mise activate zsh)" # added by https://mise.run/zsh
+# mise (added by https://mise.run/zsh)
+if [ -x "$HOME/.local/bin/mise" ]; then
+  eval "$("$HOME/.local/bin/mise" activate zsh)"
+elif command -v mise >/dev/null 2>&1; then
+  eval "$(mise activate zsh)"
+fi
 
 # Optional configuration from the sibling work dotfiles project.
 if [[ -f "${WORK_DOTFILES_DIR:-$HOME/work-dotfiles}/zshrc" ]]; then
