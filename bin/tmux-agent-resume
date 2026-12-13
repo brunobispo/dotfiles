@@ -120,7 +120,8 @@ if __name__ == "__main__":
             save(Path(layout))
         case ["launch", tool, session] if tool in RESUME and UUID.fullmatch(session):
             if tool == "codex":
-                os.environ.setdefault("FORCE_COLOR", "1")
+                os.environ.pop("NO_COLOR", None)
+                os.environ["FORCE_COLOR"] = "3"
             os.execvp(tool, [*RESUME[tool], session])
         case ["install-claude"]:
             install_claude()

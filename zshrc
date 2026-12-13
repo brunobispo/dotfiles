@@ -49,9 +49,9 @@ fi
 # claude
 export CLAUDE_CODE_DISABLE_AGENT_VIEW=1
 
-# Codex uses the terminal background for the composer in basic-color mode.
+# The Codex composer needs color enabled to draw its background.
 codex() {
-  FORCE_COLOR="${FORCE_COLOR:-1}" command codex --no-daemon "$@"
+  env -u NO_COLOR FORCE_COLOR=3 codex --no-daemon "$@"
 }
 
 # greptile
