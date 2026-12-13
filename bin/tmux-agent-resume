@@ -11,7 +11,7 @@ from tempfile import NamedTemporaryFile
 
 
 PANE_OPTION = "@resume-conversation"
-RESUME = {"codex": ["codex", "resume"], "claude": ["claude", "--resume"]}
+RESUME = {"codex": ["codex", "--no-daemon", "resume"], "claude": ["claude", "--resume"]}
 UUID = re.compile(r"[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}")
 SHELLS = {"bash", "dash", "fish", "ksh", "sh", "zsh"}
 
