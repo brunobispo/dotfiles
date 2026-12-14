@@ -11,7 +11,7 @@ from tempfile import NamedTemporaryFile
 
 
 PANE_OPTION = "@resume-conversation"
-RESUME = {"codex": ["codex", "--no-daemon", "resume"], "claude": ["claude", "--resume"]}
+RESUME = {"codex": ["codex", "resume"], "claude": ["claude", "--resume"]}
 UUID = re.compile(r"[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}")
 SHELLS = {"bash", "dash", "fish", "ksh", "sh", "zsh"}
 
@@ -122,6 +122,9 @@ if __name__ == "__main__":
             if tool == "codex":
                 os.environ.pop("NO_COLOR", None)
                 os.environ["FORCE_COLOR"] = "3"
+                codex = str(Path.home() / ".local/bin/codex")
+                args = [codex, "--no-daemon", "--approve-for-me", *RESUME[tool][1:], session]
+                os.execv(codex, args)
             os.execvp(tool, [*RESUME[tool], session])
         case ["install-claude"]:
             install_claude()

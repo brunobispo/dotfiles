@@ -49,9 +49,9 @@ fi
 # claude
 export CLAUDE_CODE_DISABLE_AGENT_VIEW=1
 
-# The Codex composer needs color enabled to draw its background.
+# Use standalone Codex across projects and keep the composer background enabled.
 codex() {
-  env -u NO_COLOR FORCE_COLOR=3 codex --no-daemon "$@"
+  env -u NO_COLOR FORCE_COLOR=3 "$HOME/.local/bin/codex" --no-daemon --approve-for-me "$@"
 }
 
 # greptile
