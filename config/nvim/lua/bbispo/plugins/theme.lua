@@ -9,15 +9,14 @@ return {
       -- Transparent background: nvim inherits the tmux pane's tint (dim when unfocused)
       styles = { italic = false, transparency = true },
       highlight_groups = {
-        -- Layered backgrounds: sidebar/statusline one step darker than the editor
-        NeoTreeNormal = { bg = "overlay" },
-        NeoTreeNormalNC = { bg = "overlay" },
-        NeoTreeEndOfBuffer = { fg = "overlay", bg = "overlay" },
-        NeoTreeWinSeparator = { fg = "highlight_high", bg = "overlay" },
+        NeoTreeStatusLine = { fg = "subtle", bg = "NONE" },
+        NeoTreeStatusLineNC = { fg = "muted", bg = "NONE" },
         WinSeparator = { fg = "highlight_high" },
         StatusLine = { bg = "overlay" },
         StatusLineNC = { bg = "overlay" },
         CursorLine = { bg = "highlight_low" },
+        FzfLuaNormal = { fg = "text" },
+        FzfLuaCursorLine = { bg = "highlight_med" },
         -- Diff (fugitive, diffview, :diffthis): green = added, red = removed
         DiffAdd = { bg = "#d3e8d0" },
         DiffDelete = { bg = "#f3d2d8" },

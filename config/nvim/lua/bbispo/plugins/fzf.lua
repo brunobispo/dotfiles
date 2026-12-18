@@ -178,6 +178,7 @@ return {
 	},
 	opts = {
 		"default",
+		fzf_colors = { true, gutter = "-1" },
 		defaults = {
 			formatter = { "path.filename_first", 2 },
 		},
