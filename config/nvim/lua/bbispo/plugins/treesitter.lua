@@ -1,10 +1,10 @@
 return {
 	"nvim-treesitter/nvim-treesitter",
+	branch = "main",
 	lazy = false,
 	build = ":TSUpdate",
-	opts = {
-		highlight = { enable = true, disable = { "kotlin" } },
-		ensure_installed = {
+	config = function()
+		require("nvim-treesitter").install({
 			"c",
 			"lua",
 			"vim",
@@ -17,10 +17,17 @@ return {
 			"graphql",
 			"kotlin",
 			"starlark",
-		},
-	},
-	config = function(_, opts)
-		---@diagnostic disable-next-line: missing-fields
-		require("nvim-treesitter.configs").setup(opts)
+			"markdown",
+			"markdown_inline",
+		})
+
+		vim.api.nvim_create_autocmd("FileType", {
+			group = vim.api.nvim_create_augroup("TreesitterHighlight", { clear = true }),
+			callback = function(args)
+				if vim.bo[args.buf].filetype ~= "kotlin" then
+					pcall(vim.treesitter.start, args.buf)
+				end
+			end,
+		})
 	end,
 }

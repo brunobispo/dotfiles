@@ -10,6 +10,7 @@ brew "oh-my-posh"
 
 # Editor and tooling
 brew "neovim"
+brew "tree-sitter-cli"
 brew "tmux"
 brew "gcc"
 brew "mise"
